@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>ห้องสมุด วิทยาลัยเทคนิคอำนาจ</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#fffbea;--card:#fff;--tx:#33270a;--mut:#7a6a3a;--pri:#f5b800;--pri-t:#2b2000;--acc:#8a5f00;--bd:#f0e2a8;--ok:#14804a;--okb:#dff5e8;--bad:#b3261e;--badb:#fde4e2;--warn:#8a5a00;--warnb:#fff0cc}
+@media (prefers-color-scheme:dark){:root{--bg:#1c1700;--card:#2a2300;--tx:#fff6d6;--mut:#cdbf8a;--pri:#ffd43b;--pri-t:#2b2000;--acc:#ffd43b;--bd:#4a3f10;--ok:#6fdc9f;--okb:#14382a;--bad:#ff8f87;--badb:#44201e;--warn:#ffd277;--warnb:#3d3010;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 "Noto Sans Thai","Sarabun",system-ui,sans-serif}
+header{background:linear-gradient(135deg,var(--pri),#ffe066);color:var(--pri-t);padding:18px 16px}
+header h1{margin:0;font-size:1.3rem}header p{margin:2px 0 0;opacity:.85;font-size:.9rem}
+main{max-width:980px;margin:0 auto;padding:14px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+button,input,select,textarea{font:inherit;color:var(--tx)}
+.tab{padding:8px 14px;border:1px solid var(--bd);background:var(--card);border-radius:999px;cursor:pointer}
+.tab.on{background:var(--pri);color:var(--pri-t);border-color:var(--pri)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1 1 150px}
+input,select,textarea{padding:9px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);width:100%}
+label{display:block;font-size:.85rem;color:var(--mut);margin:2px 0}
+.btn{padding:9px 14px;border:0;border-radius:8px;background:var(--pri);color:var(--pri-t);cursor:pointer;flex:0 0 auto}
+.btn.g{background:transparent;color:var(--acc);border:1px solid var(--bd)}.btn.d{background:var(--bad);color:#fff}
+.btn.s{padding:5px 10px;font-size:.85rem}
+.item{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--bd);flex-wrap:wrap}
+.item:first-child{border-top:0}.item .info{flex:1 1 200px;min-width:0}.item .t{font-weight:600}.item .m{color:var(--mut);font-size:.85rem}
+.cv{width:44px;height:60px;object-fit:cover;border-radius:6px;background:var(--bd);flex:0 0 auto}
+.cvb{width:150px;max-width:40%;min-height:200px;object-fit:cover;border-radius:10px;background:var(--bd);align-self:flex-start}
+.det{display:flex;gap:14px;flex-wrap:wrap;padding:4px 0 14px}.det .dt{flex:1 1 240px;white-space:pre-wrap}
+.bk .item{border-top:0}.bk+.bk{border-top:1px solid var(--bd)}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+.tag{display:inline-block;padding:2px 9px;border-radius:999px;font-size:.78rem;background:var(--okb);color:var(--ok);white-space:nowrap}
+.tag.n{background:var(--badb);color:var(--bad)}.tag.w{background:var(--warnb);color:var(--warn)}
+.empty{color:var(--mut);text-align:center;padding:16px}
+#status{display:none;border-color:var(--pri)}
+h2{font-size:1.05rem;margin:0 0 10px}
+</style>
+</head>
+<body>
+<header><h1>📚 ห้องสมุด วิทยาลัยเทคนิคอำนาจ</h1><p>ระบบยืม-คืนหนังสือ</p></header>
+<main>
+  <div id="status" class="card"></div>
+  <div class="tabs" id="tabs"></div>
+  <div id="view"></div>
+</main>
+<script>
+// ▼▼ วาง URL ของ Web App จาก Apps Script ตรงนี้ ▼▼
+var API = "PASTE_YOUR_WEB_APP_URL_HERE";
+// ▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲
+
+var S={books:[],cats:[],loans:[],token:localStorage.getItem("lib_tok")||"",tab:"catalog",q:"",cat:"",editing:null,open:null,armed:null};
+var $=function(id){return document.getElementById(id)};
+if(!S.token)S.tab="login"; // เข้าเว็บครั้งแรกให้แสดงหน้าล็อกอิน
+function h(t,a){var e=document.createElement(t);a=a||{};for(var k in a){if(k==="class")e.className=a[k];else if(k.slice(0,2)==="on")e.addEventListener(k.slice(2),a[k]);else if(k==="value")e.value=a[k];else e.setAttribute(k,a[k])}
+for(var i=2;i<arguments.length;i++){var c=arguments[i];if(c==null||c===false)continue;e.appendChild(typeof c==="object"?c:document.createTextNode(c))}return e}
+function msg(t){var s=$("status");s.style.display=t?"block":"none";s.textContent=t||""}
+function err(e){msg("ไม่สำเร็จ: "+((e&&e.message)||e))}
+function fmt(ts){return new Date(Number(ts)).toLocaleDateString("th-TH",{day:"numeric",month:"short",year:"2-digit"})}
+function fieldBox(l,el){return h("div",{},h("label",{},l),el)}
+function avail(b){return Number(b.available)||0}
+
+function call(action,data){
+  return fetch(API,{method:"POST",body:JSON.stringify(Object.assign({action:action,token:S.token},data||{}))})
+    .then(function(r){return r.json()}).then(function(j){
+      if(j.error){if(j.error==="unauthorized"){logout(true)}throw new Error(j.error==="unauthorized"?"หมดเวลาเข้าสู่ระบบ กรุณาล็อกอินใหม่":j.error)}return j})}
+function load(){msg("กำลังโหลด...");
+  var p=S.token?call("all"):fetch(API+"?action=list").then(function(r){return r.json()});
+  return p.then(function(j){if(j.error)throw new Error(j.error);S.books=j.books||[];S.cats=j.categories||[];S.loans=j.loans||[];msg("");render()}).catch(function(e){err(e);render()})}
+function logout(silent){S.token="";localStorage.removeItem("lib_tok");S.tab="login";S.loans=[];if(!silent){load()}}
+function run(p){msg("กำลังบันทึก...");return p.then(function(){return load()}).catch(err)}
+
+function renderTabs(){var t=$("tabs");t.textContent="";if(S.tab==="login")return;
+  var list=[["catalog","ค้นหาหนังสือ"]];if(S.token)list.push(["books","จัดการหนังสือ"],["cats","หมวดหมู่"],["loans","ยืม-คืน"]);
+  list.forEach(function(x){t.appendChild(h("button",{class:"tab"+(S.tab===x[0]?" on":""),onclick:function(){S.tab=x[0];S.editing=null;S.armed=null;render()}},x[1]))});
+  t.appendChild(h("span",{style:"margin-left:auto"}));
+  t.appendChild(S.token?h("button",{class:"btn g s",onclick:function(){logout()}},"🔑 ออกจากระบบแอดมิน"):h("button",{class:"btn g s",onclick:function(){S.tab="login";render()}},"🔑 แอดมินเข้าสู่ระบบ"))}
+
+function coverEl(b,c){return b.cover&&String(b.cover).indexOf("data:image/")===0?h("img",{class:c,src:b.cover,alt:"ปก "+b.title}):h("div",{class:c,style:"display:flex;align-items:center;justify-content:center;font-size:"+(c==="cv"?"20":"44")+"px"},"📖")}
+function bookRow(b,withActs){var a=avail(b),open=S.open===b.id;
+  var row=h("div",{class:"item"},coverEl(b,"cv"),h("div",{class:"info",style:"cursor:pointer",onclick:function(){S.open=open?null:b.id;render()}},h("div",{class:"t"},b.title+(open?" ▾":" ▸")),h("div",{class:"m"},(b.author||"ไม่ระบุผู้แต่ง")+" • "+(b.category||"ไม่มีหมวด")+(b.code?" • รหัส "+b.code:""))),
+    h("span",{class:"tag"+(a?"":" n")},a?("ว่าง "+a+"/"+b.copies+" เล่ม"):"ถูกยืมหมดแล้ว"),withActs?withActs(b):null);
+  var meta=[b.publisher&&("สำนักพิมพ์: "+b.publisher),b.year&&("ปี: "+b.year),b.shelf&&("ที่เก็บ: "+b.shelf)].filter(Boolean).join(" • ");
+  var det=open?h("div",{class:"det"},coverEl(b,"cvb"),h("div",{class:"dt"},h("div",{class:"m"},meta),h("p",{style:"margin:8px 0 0"},b.desc||"ยังไม่มีรายละเอียดหนังสือ"))):null;
+  return h("div",{class:"bk"},row,det)}
+
+function vLogin(v){var u=h("input",{placeholder:"ชื่อผู้ใช้",autocomplete:"username"}),p=h("input",{type:"password",placeholder:"รหัสผ่าน",autocomplete:"current-password"});
+  function go(){msg("กำลังเข้าสู่ระบบ...");call("login",{user:u.value,pass:p.value}).then(function(j){S.token=j.token;localStorage.setItem("lib_tok",j.token);S.tab="catalog";return load()}).catch(err)}
+  p.addEventListener("keydown",function(e){if(e.key==="Enter")go()});
+  v.appendChild(h("div",{class:"card",style:"max-width:380px;margin:24px auto;text-align:center"},h("div",{style:"font-size:48px"},"📚"),h("h2",{style:"font-size:1.2rem"},"เข้าสู่ระบบแอดมิน"),h("div",{class:"m",style:"color:var(--mut);font-size:.85rem;margin-bottom:12px"},"ห้องสมุด วิทยาลัยเทคนิคอำนาจ"),
+    h("div",{style:"text-align:left"},fieldBox("ชื่อผู้ใช้",u),h("div",{style:"height:8px"}),fieldBox("รหัสผ่าน",p)),
+    h("button",{class:"btn",style:"margin-top:14px;width:100%",onclick:go},"เข้าสู่ระบบ"),
+    h("button",{class:"btn g",style:"margin-top:8px;width:100%",onclick:function(){S.tab="catalog";msg("");render()}},"เข้าดูหนังสือ (ผู้เข้าชม ไม่ต้องล็อกอิน)")));setTimeout(function(){u.focus()},50)}
+
+function vCatalog(v){
+  var q=h("input",{placeholder:"ค้นหาชื่อหนังสือ ผู้แต่ง หรือรหัส",value:S.q,oninput:function(){S.q=q.value;fill()}});
+  var c=h("select",{onchange:function(){S.cat=c.value;fill()}},h("option",{value:""},"ทุกหมวดหมู่"));
+  S.cats.forEach(function(x){var o=h("option",{value:x.name},x.name);if(S.cat===x.name)o.selected=true;c.appendChild(o)});
+  var list=h("div",{});v.appendChild(h("div",{class:"card"},h("div",{class:"row"},q,c)));v.appendChild(h("div",{class:"card"},list));
+  function fill(){list.textContent="";var s=S.q.trim().toLowerCase();
+    var r=S.books.filter(function(b){return(!S.cat||b.category===S.cat)&&(!s||[b.title,b.author,b.code].join(" ").toLowerCase().indexOf(s)>-1)});
+    if(!r.length)list.appendChild(h("div",{class:"empty"},S.books.length?"ไม่พบหนังสือที่ค้นหา":"ยังไม่มีหนังสือในระบบ"));
+    r.forEach(function(b){list.appendChild(bookRow(b))})}fill()}
+
+function resize(file){return new Promise(function(ok,no){var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){var sc=Math.min(1,220/im.width),c=document.createElement("canvas");c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);c.getContext("2d").drawImage(im,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",.7))};im.onerror=no;im.src=r.result};r.onerror=no;r.readAsDataURL(file)})}
+
+function vBooks(v){var ed=S.editing?S.books.filter(function(b){return b.id===S.editing})[0]:null;ed=ed||{};
+  var f={t:h("input",{value:ed.title||"",placeholder:"ชื่อหนังสือ"}),a:h("input",{value:ed.author||"",placeholder:"ผู้แต่ง"}),k:h("input",{value:ed.code||"",placeholder:"รหัส/ISBN"}),n:h("input",{type:"number",min:"1",value:ed.copies||1}),
+    p:h("input",{value:ed.publisher||"",placeholder:"สำนักพิมพ์"}),y:h("input",{value:ed.year||"",placeholder:"ปีที่พิมพ์"}),s:h("input",{value:ed.shelf||"",placeholder:"เช่น ชั้น A2"}),
+    d:h("textarea",{rows:"4",value:ed.desc||"",placeholder:"เรื่องย่อ / รายละเอียดหนังสือ"}),cv:h("input",{type:"file",accept:"image/*"}),c:h("select",{},h("option",{value:""},"— เลือกหมวดหมู่ —"))};
+  S.cats.forEach(function(x){var o=h("option",{value:x.name},x.name);if(ed.category===x.name)o.selected=true;f.c.appendChild(o)});
+  async function save(){var d={id:S.editing||"",title:f.t.value.trim(),author:f.a.value.trim(),code:f.k.value.trim(),category:f.c.value,copies:f.n.value,publisher:f.p.value.trim(),year:f.y.value.trim(),shelf:f.s.value.trim(),desc:f.d.value.trim(),cover:ed.cover||""};
+    if(!d.title){msg("กรุณากรอกชื่อหนังสือ");return}
+    try{if(f.cv.files[0])d.cover=await resize(f.cv.files[0])}catch(e){msg("อ่านรูปปกไม่ได้");return}
+    S.editing=null;run(call("saveBook",{book:d}))}
+  v.appendChild(h("div",{class:"card"},h("h2",{},S.editing?"แก้ไขหนังสือ":"เพิ่มหนังสือใหม่"),
+    h("div",{class:"row"},fieldBox("ชื่อหนังสือ",f.t),fieldBox("ผู้แต่ง",f.a)),
+    h("div",{class:"row",style:"margin-top:8px"},fieldBox("รหัส/ISBN",f.k),fieldBox("หมวดหมู่",f.c),fieldBox("จำนวนเล่ม",f.n)),
+    h("div",{class:"row",style:"margin-top:8px"},fieldBox("สำนักพิมพ์",f.p),fieldBox("ปีที่พิมพ์",f.y),fieldBox("ที่เก็บ/ชั้นวาง",f.s)),
+    h("div",{style:"margin-top:8px"},fieldBox("รายละเอียด / เรื่องย่อ",f.d)),
+    h("div",{style:"margin-top:8px"},fieldBox(ed.cover?"ปกหนังสือ (เลือกไฟล์ใหม่เพื่อเปลี่ยน)":"ปกหนังสือ (รูปภาพ)",f.cv)),
+    h("div",{class:"acts",style:"margin-top:10px"},h("button",{class:"btn",onclick:save},S.editing?"บันทึกการแก้ไข":"เพิ่มหนังสือ"),S.editing?h("button",{class:"btn g",onclick:function(){S.editing=null;render()}},"ยกเลิก"):null)));
+  var box=h("div",{class:"card"},h("h2",{},"หนังสือทั้งหมด ("+S.books.length+")"));
+  if(!S.books.length)box.appendChild(h("div",{class:"empty"},"ยังไม่มีหนังสือ"));
+  S.books.forEach(function(b){box.appendChild(bookRow(b,function(){var armed=S.armed===b.id;
+    return h("div",{class:"acts"},h("button",{class:"btn g s",onclick:function(){S.editing=b.id;S.armed=null;render();scrollTo(0,0)}},"แก้ไข"),
+      h("button",{class:"btn d s",onclick:function(){if(!armed){S.armed=b.id;render();return}S.armed=null;run(call("deleteBook",{id:b.id}))}},armed?"ยืนยันลบ?":"ลบ"))}))});
+  v.appendChild(box)}
+
+function vCats(v){var n=h("input",{placeholder:"ชื่อหมวดหมู่ใหม่ เช่น ช่างยนต์"});
+  v.appendChild(h("div",{class:"card"},h("h2",{},"เพิ่มหมวดหมู่"),h("div",{class:"row"},n,h("button",{class:"btn",onclick:function(){if(n.value.trim())run(call("saveCat",{name:n.value}))}},"เพิ่ม"))));
+  var box=h("div",{class:"card"},h("h2",{},"หมวดหมู่ทั้งหมด ("+S.cats.length+")"));
+  if(!S.cats.length)box.appendChild(h("div",{class:"empty"},"ยังไม่มีหมวดหมู่"));
+  S.cats.forEach(function(c){var used=S.books.filter(function(b){return b.category===c.name}).length,armed=S.armed===c.id,nm=h("input",{value:c.name});
+    box.appendChild(h("div",{class:"item"},h("div",{class:"info"},nm,h("div",{class:"m"},"หนังสือในหมวดนี้ "+used+" รายการ")),
+      h("div",{class:"acts"},h("button",{class:"btn g s",onclick:function(){if(nm.value.trim()&&nm.value.trim()!==c.name)run(call("saveCat",{id:c.id,name:nm.value}))}},"บันทึกชื่อ"),
+        h("button",{class:"btn d s",onclick:function(){if(used){msg("ลบไม่ได้: ยังมีหนังสือในหมวดนี้");return}if(!armed){S.armed=c.id;render();return}S.armed=null;run(call("deleteCat",{id:c.id}))}},armed?"ยืนยันลบ?":"ลบ"))))});
+  v.appendChild(box)}
+
+function vLoans(v){var sel=h("select",{},h("option",{value:""},"— เลือกหนังสือที่ว่าง —"));
+  S.books.forEach(function(b){if(avail(b)>0)sel.appendChild(h("option",{value:b.id},b.title+" (ว่าง "+avail(b)+")"))});
+  var who=h("input",{placeholder:"ชื่อผู้ยืม"}),sid=h("input",{placeholder:"รหัสนักศึกษา/บุคลากร"}),days=h("input",{type:"number",min:"1",value:"7"});
+  v.appendChild(h("div",{class:"card"},h("h2",{},"บันทึกการยืม"),fieldBox("หนังสือ",sel),h("div",{class:"row",style:"margin-top:8px"},fieldBox("ผู้ยืม",who),fieldBox("รหัส",sid),fieldBox("ยืมกี่วัน",days)),
+    h("button",{class:"btn",style:"margin-top:10px",onclick:function(){if(!sel.value||!who.value.trim()){msg("กรุณาเลือกหนังสือและกรอกชื่อผู้ยืม");return}run(call("borrow",{bookId:sel.value,borrower:who.value,sid:sid.value,days:days.value}))}},"ยืนยันการยืม")));
+  var act=S.loans.filter(function(l){return!l.returnedAt}).sort(function(a,b){return a.dueAt-b.dueAt});
+  var box=h("div",{class:"card"},h("h2",{},"กำลังถูกยืม ("+act.length+")"));if(!act.length)box.appendChild(h("div",{class:"empty"},"ไม่มีรายการค้างคืน"));
+  act.forEach(function(l){var late=Number(l.dueAt)<Date.now();
+    box.appendChild(h("div",{class:"item"},h("div",{class:"info"},h("div",{class:"t"},l.bookTitle),h("div",{class:"m"},l.borrower+(l.sid?" ("+l.sid+")":"")+" • ยืม "+fmt(l.borrowedAt))),
+      h("span",{class:"tag"+(late?" n":" w")},(late?"เกินกำหนด ":"กำหนดคืน ")+fmt(l.dueAt)),
+      h("button",{class:"btn s",onclick:function(){run(call("returnBook",{id:l.id}))}},"รับคืน")))});
+  v.appendChild(box);
+  var done=S.loans.filter(function(l){return l.returnedAt}).sort(function(a,b){return b.returnedAt-a.returnedAt}).slice(0,15);
+  if(done.length){var hb=h("div",{class:"card"},h("h2",{},"ประวัติการคืนล่าสุด"));
+    done.forEach(function(l){hb.appendChild(h("div",{class:"item"},h("div",{class:"info"},h("div",{class:"t"},l.bookTitle),h("div",{class:"m"},l.borrower+" • คืนเมื่อ "+fmt(l.returnedAt)))))});v.appendChild(hb)}}
+
+function render(){if(!S.token&&S.tab!=="catalog"&&S.tab!=="login")S.tab="catalog";renderTabs();var v=$("view");v.textContent="";
+  ({catalog:vCatalog,login:vLogin,books:vBooks,cats:vCats,loans:vLoans})[S.tab](v)}
+
+if(API.indexOf("PASTE_")===0){render();msg("ยังไม่ได้ตั้งค่า: เปิดไฟล์ index.html แล้วแก้ค่า API ให้เป็น URL ของ Web App")}else load();
+</script>
+</body>
+</html>
